@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Puff&Go — Доставщик</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body {
+      background: #0e0e10;
+      color: #fff;
+      font-family: "Inter", sans-serif;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+    .info-box {
+      background: rgba(255,255,255,0.05);
+      padding: 20px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .btn {
+      display: inline-block;
+      background: #4c8bf5;
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      margin: 10px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: 0.3s;
+    }
+    .btn:hover { background: #3a6fd9; }
+    .btn-orange {
+      background: #ff9800;
+      color: #fff;
+    }
+    .btn-orange:hover {
+      background: #e68900;
+    }
+    .btn-green {
+      background: #4caf50;
+      color: #fff;
+    }
+    .btn-green:hover { background: #43a047; }
+  </style>
+</head>
+<body class="delivery">
+  <header class="site-header">
+    <div class="logo">Puff&Go</div>
+    <nav class="nav">
+      <a href="index.html">Главная</a>
+      <a href="liquids.html">Жидкости</a>
+      <a href="devices.html">Устройства</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>📦 Информация для доставщика</h1>
+    <div id="deliveryInfo" class="info-box"></div>
+    <div style="margin-top:30px; text-align:center;">
+      <label for="telegramTag" style="font-size:18px; display:block; margin-bottom:10px;">Ваш Telegram (для связи):</label>
+      <input 
+        type="text" 
+        id="telegramTag" 
+        placeholder="@username" 
+        style="width:60%;padding:15px;font-size:18px;border-radius:10px;border:none;text-align:center;display:inline-block;"
+      >
+    </div>
+
+    <div style="margin-top:20px;text-align:center;">
+      <button id="sendOrder" class="btn btn-green">🚚 Отправить заказ</button>
+      <button id="cancelOrder" class="btn" style="background:#f54c4c;">❌ Отменить заказ</button>
+      <button id="goHome" class="btn" style="background:#4caf50;">🏠 На главную</button>
+      <button id="goProducts" class="btn btn-orange">🔄 Вернуться к товарам</button>
+    </div>
+  </main>
+
+  <script>
+  const data = JSON.parse(localStorage.getItem("lastOrder"));
+  const box = document.getElementById("deliveryInfo");
+
+  if (data) {
+    const items = Array.isArray(data.items) ? data.items : [{
+      code: data.flavorCode || data.flavor || '',
+      qty: Number(data.qty || 1),
+      price: Number(data.price || 0)
+    }];
+
+    const totalPrice = items.reduce((sum, item) => sum + (Number(item.qty) * Number(item.price || data.price || 0)), 0);
+
+    let msg = `📦 Новый заказ:<br><br>`;
+    msg += `📅 Дата: ${data.date}<br>`;
+    msg += `⏰ Время: ${data.time}<br>`;
+    msg += `📦 Кол-во по вкусам:<br>`;
+    items.forEach(item => {
+      msg += `- ${item.code}: ${item.qty} шт.<br>`;
+    });
+    msg += `💰 Цена за 1 шт: ${data.price}€<br>`;
+    msg += `💰 Итоговая цена: <strong>${totalPrice}€</strong><br>`;
+ 
+
+    box.innerHTML = msg;
+
+  } else {
+    box.innerHTML = "Нет данных о заказе.";
+  }
+
+  const telegramInput = document.getElementById("telegramTag");
+  const sendOrderBtn = document.getElementById("sendOrder");
+
+  // Изначально кнопка неактивна
+  sendOrderBtn.disabled = true;
+  sendOrderBtn.style.opacity = 0.5;
+
+  // Функция проверки поля Telegram
+  telegramInput.addEventListener("input", () => {
+    if (telegramInput.value.trim() === "") {
+      sendOrderBtn.disabled = true;
+      sendOrderBtn.style.opacity = 0.5;
+    } else {
+      sendOrderBtn.disabled = false;
+      sendOrderBtn.style.opacity = 1;
+    }
+  });
+
+  sendOrderBtn.addEventListener("click", async () => {
+    const telegramTag = telegramInput.value.trim();
+
+    if (!telegramTag) {
+      return alert("❗ Пожалуйста, укажите ваш Telegram перед отправкой заказа!");
+    }
+
+    const data = JSON.parse(localStorage.getItem("lastOrder"));
+    if (!data) return alert("Нет данных для отправки!");
+
+    const items = Array.isArray(data.items) ? data.items : [{
+      code: data.flavorCode || data.flavor || '',
+      qty: Number(data.qty || 1),
+      price: Number(data.price || 0)
+    }];
+
+    const totalPrice = items.reduce((sum, item) => sum + (Number(item.qty) * Number(item.price || data.price || 0)), 0);
+
+    try {
+      data.telegramTag = telegramTag;
+      data.BOT_TOKEN = "8481207050:AAFpfsL8b8MpewzokbZ8Ca1R3IPJtM1_dbc";
+      data.DELIVERY_CHAT_ID = "-1003252162870";
+
+      const res = await fetch("/.netlify/functions/sendOrder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+
+      const response = await res.json();
+      if (response.ok) {
+        alert("✅ Заказ отправлен доставщику!");
+        localStorage.removeItem("lastOrder");
+        box.innerHTML = "Заказ отправлен.";
+      } else {
+        alert("⚠️ Ошибка при отправке заказа");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Ошибка соединения с сервером");
+    }
+  });
+
+  document.getElementById("cancelOrder").addEventListener("click", () => {
+    localStorage.removeItem("lastOrder");
+    box.innerHTML = "Заказ отменён.";
+    alert("Заказ был успешно отменён!");
+  });
+
+  document.getElementById("goProducts").addEventListener("click", () => {
+    if (data.type === "Устройство") {
+      window.location.href = "devices.html";
+    } else if (data.type === "Жидкость") {
+      window.location.href = "liquids.html";
+    }
+  });
+
+  const goHomeBtn = document.getElementById("goHome");
+  goHomeBtn.addEventListener("click", () => {
+    localStorage.removeItem("lastOrder");
+    window.location.href = "index.html";
+  });
+</script>
+</body>
+<script src="script.js"></script>
+</html>
